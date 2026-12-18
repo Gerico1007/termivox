@@ -12,12 +12,14 @@ Interactive setup for first-time users:
 🌿 Aureon: Guiding new users to voice freedom
 """
 
+import copy
 import os
 import sys
 import json
 from typing import Optional
 
 from termivox import paths
+from termivox.ui.config_loader import ConfigLoader
 
 
 def show_banner():
@@ -201,41 +203,10 @@ def create_config_file(lang: str, ai_enabled: bool, ai_provider: str = 'gemini')
     """Create or update config file."""
     config_file = paths.settings_file()
 
-    # Default config
-    config = {
-        "interfaces": {
-            "hotkey": {
-                "enabled": True,
-                "key": "ctrl+alt+v"
-            },
-            "tray": {
-                "enabled": False
-            },
-            "widget": {
-                "enabled": True,
-                "position": {"x": 100, "y": 100},
-                "size": {"width": 160, "height": 70},
-                "always_on_top": True
-            },
-            "hardware": {
-                "enabled": False,
-                "device": None,
-                "device_type": "usb"
-            }
-        },
-        "voice": {
-            "language": lang,
-            "auto_space": True
-        },
-        "ai": {
-            "enabled": ai_enabled,
-            "provider": ai_provider,
-            "model": None,
-            "buffer_mode": "sentence",
-            "buffer_size": 50
-        },
-        "audio_feedback": False
-    }
+    config = copy.deepcopy(ConfigLoader.DEFAULT_CONFIG)
+    config["voice"]["language"] = lang
+    config["ai"]["enabled"] = ai_enabled
+    config["ai"]["provider"] = ai_provider
 
     with open(config_file, 'w') as f:
         json.dump(config, f, indent=2)

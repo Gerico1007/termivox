@@ -30,7 +30,7 @@
     "auto_space": true
   },
   "ai": {
-    "enabled": true,
+    "enabled": false,
     "provider": "gemini",
     "model": null,
     "buffer_mode": "sentence",

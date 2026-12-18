@@ -8,6 +8,7 @@ Loads and validates settings.json configuration file.
 🌿 Aureon: Flexible configuration for every user's need
 """
 
+import copy
 import json
 import os
 from typing import Dict, Any
@@ -25,6 +26,7 @@ class ConfigLoader:
         hotkey_enabled = config['interfaces']['hotkey']['enabled']
     """
 
+    # config/settings.json ships the same values; a test keeps them equal
     DEFAULT_CONFIG = {
         "interfaces": {
             "hotkey": {
@@ -32,12 +34,12 @@ class ConfigLoader:
                 "key": "ctrl+alt+v"
             },
             "tray": {
-                "enabled": True
+                "enabled": False
             },
             "widget": {
-                "enabled": False,
+                "enabled": True,
                 "position": {"x": 100, "y": 100},
-                "size": {"width": 200, "height": 100},
+                "size": {"width": 160, "height": 70},
                 "always_on_top": True
             },
             "hardware": {
@@ -102,7 +104,7 @@ class ConfigLoader:
                     continue
 
         print("[Config] No config file found, using defaults")
-        return ConfigLoader.DEFAULT_CONFIG.copy()
+        return copy.deepcopy(ConfigLoader.DEFAULT_CONFIG)
 
     @staticmethod
     def _merge_with_defaults(config: Dict[str, Any]) -> Dict[str, Any]:

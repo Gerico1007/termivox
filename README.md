@@ -370,7 +370,7 @@ Edit `~/.termivox/settings.json` to customize behavior:
     "auto_space": true            // Auto-add spaces
   },
   "ai": {
-    "enabled": true,              // Enable AI enhancement
+    "enabled": false,             // true sends your dictated text to the provider
     "provider": "gemini",         // "gemini" or "openai"
     "model": null,                // null = use default model
     "buffer_mode": "sentence",    // "realtime", "sentence", "paragraph"

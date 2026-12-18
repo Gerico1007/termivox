@@ -10,6 +10,7 @@ import json
 import os
 import stat
 import sys
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -173,3 +174,17 @@ def test_models_are_looked_up_where_they_are_downloaded(home):
         model.mkdir()
 
         assert Recognizer._find_model(None, "fr") == model
+
+
+def test_every_source_of_defaults_agrees(home, monkeypatch):
+    shipped = Path(__file__).parent.parent / "config" / "settings.json"
+    run_init(monkeypatch, "1", "n", "n")
+
+    assert json.loads(shipped.read_text()) == ConfigLoader.DEFAULT_CONFIG
+    assert json.loads(paths.settings_file().read_text()) == ConfigLoader.DEFAULT_CONFIG
+
+
+def test_no_ai_unless_the_user_asked_for_it(home, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", FAKE_KEY)
+
+    assert start_termivox(monkeypatch)["ai_service"] is None
