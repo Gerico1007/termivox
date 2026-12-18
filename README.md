@@ -253,12 +253,14 @@ termivox --help                  # Show help
 termivox --version               # Show version
 ```
 
-**From source (development):**
+**From a source checkout**, after `pip install -e .` in `termivox-env`:
 ```bash
-source termivox-env/bin/activate
-python src/cli.py               # Main entry point
-python src/cli.py init          # Run setup wizard
+./run.sh                         # Activates termivox-env and runs termivox
+./run.sh --lang fr               # Arguments are passed on
 ```
+
+The files in `src/` import the installed `termivox` package, so `python src/main.py`
+is not a supported way to start it.
 
 ### Toggle Control
 
@@ -312,16 +314,18 @@ Once Termivox is running, control it using:
 
 ### Language Selection
 
-**English (default):**
+The language chosen in `termivox init` is used by default. To change it once:
+
 ```bash
-./run.sh
-# or
-python src/main.py --lang en
+termivox --lang en
+termivox --lang fr
 ```
 
-**French:**
+Each language needs its own voice model. Speaking French to the English model
+produces unrelated English words. To add a model:
+
 ```bash
-python src/main.py --lang fr
+termivox-download-model --lang fr
 ```
 
 ---
@@ -488,13 +492,12 @@ termivox/
 
 **Test voice recognition without typing:**
 ```bash
-source termivox-env/bin/activate
-python src/test_voice_script.py --lang en
+termivox-test --lang en
 ```
 
 **Test with toggle control:**
 ```bash
-./run.sh
+termivox
 # Then try:
 # 1. Speak something
 # 2. Press Ctrl+Alt+V
@@ -505,8 +508,14 @@ python src/test_voice_script.py --lang en
 
 **Test different languages:**
 ```bash
-python src/test_voice_script.py --lang fr  # French
-python src/test_voice_script.py --lang en  # English
+termivox-test --lang fr  # French
+termivox-test --lang en  # English
+```
+
+**Automated tests** (no microphone, display or API key needed):
+```bash
+pip install -e '.[dev]'
+pytest
 ```
 
 ---
