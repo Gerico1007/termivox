@@ -2,6 +2,9 @@
 
 **Voice Recognition Bridge for Linux** — Speak naturally, control your system, type hands-free.
 
+> **Status: beta.** Local dictation works, and other parts are still fragile. See [What works and what is fragile](#-what-works-and-what-is-fragile)
+> before you rely on it.
+
 ---
 
 ## 🎯 Overview
@@ -12,7 +15,43 @@ Termivox is a Linux-based voice recognition system that transforms your speech i
 - **Voice-controlled system commands** - Copy, paste, click, scroll by voice
 - **Multi-language support** - English and French recognition
 - **Toggle control** - Pause/resume recognition instantly like a guitar pedal
-- **Privacy-first** - All processing happens locally, no cloud required
+- **Local by default** - Without AI enhancement, your voice and text stay on your computer
+
+### 🔒 Privacy
+
+| | Your voice | The recognized text |
+|---|---|---|
+| AI enhancement off (default) | stays on your computer | stays on your computer |
+| AI enhancement on | stays on your computer | is sent to Google Gemini or OpenAI, with your own API key |
+
+AI enhancement is off until you turn it on in `termivox init` or with
+`termivox --ai`. When it is on, everything you dictate goes to the provider you
+chose, under that provider's terms.
+
+---
+
+## 🧪 What works and what is fragile
+
+**Works:**
+- Offline dictation in English and French, typed in the active window (X11)
+- Pause and resume with the hotkey or the widget
+
+**Fragile:**
+- **AI refinement.** It needs an API key with available credit and adds a delay to
+  each sentence. When a request fails, the raw text is typed and the reason appears
+  only in the terminal. It can also rephrase more than you want.
+- **Voice commands and spoken punctuation.** They act only when Vosk hears the exact
+  words. "Scroll down" or "nouvelle ligne" are often heard as something else, and
+  then typed as text.
+- **Recognition accuracy.** The voice models are Vosk's small ones. Noise, accents
+  and proper names cause errors, and one model covers one language at a time.
+- **French** needs its own model, downloaded by `termivox init` or
+  `termivox-download-model --lang fr`.
+- **Stopping.** With the widget open, Ctrl+C can freeze during shutdown. Closing the
+  terminal ends Termivox.
+- **Foot pedal, MIDI and other hardware** are placeholders. They do nothing yet.
+- **Automated tests** cover the configuration and the AI buffering. The
+  microphone, typing, hotkey, widget and tray are only tested by hand.
 
 ---
 
@@ -25,19 +64,19 @@ Termivox is a Linux-based voice recognition system that transforms your speech i
 - **Edit commands** - "new line", "tab", "new paragraph"
 - **System commands** - "copy", "paste", "click", "scroll up/down"
 
-### 🤖 AI Enhancement (NEW!)
-Transform raw speech into natural, fluent text with AI-powered refinement:
+### 🤖 AI Enhancement (optional, sends your text to a cloud provider)
+Refine the recognized text with Google Gemini or OpenAI:
 
 - **Multi-provider support** - Google Gemini or OpenAI GPT
 - **Intelligent understanding** - Handles natural speech patterns, hesitations, mixed languages
-- **Multilingual mastery** - Perfect French/English detection and grammar
+- **Bilingual** - Asks the AI to follow French, English or a mix of both
 - **Smart punctuation** - Voice commands applied intelligently
 - **Context preservation** - Maintains your intent and style
 - **Buffering modes** - Realtime, sentence, or paragraph-based refinement
 
 **How it works:**
 ```
-Your speech → Vosk transcription → AI refinement → Perfect text output
+Your speech → Vosk transcription → AI refinement → Text output
 ```
 
 The AI understands:
@@ -73,7 +112,7 @@ Control voice recognition ON/OFF with multiple interfaces:
 - Click to toggle
 - Right-click menu
 
-#### 🎮 **Hardware Support** (Coming Soon)
+#### 🎮 **Hardware Support** (planned, not working yet)
 - USB foot pedal support
 - MIDI controller integration
 - Custom button devices
@@ -176,7 +215,7 @@ This wizard will help you set up voice recognition on your system.
 Choice [1-2] (default: 1): 1
 
 📥 Downloading voice model (en)...
-✓ Voice model downloaded successfully
+✓ Voice model ready
 
 🤖 AI Enhancement Setup
 
@@ -186,7 +225,10 @@ AI enhancement refines your voice transcription:
   • Removes filler words
   • Processes voice commands
 
-Enable AI enhancement? [Y/n]: y
+Your dictated text will be sent to the provider you choose.
+Your voice stays on this computer.
+
+Enable AI enhancement? [y/N]: y
 
 Choose AI provider:
   → 1. Google Gemini (recommended, free tier available)
@@ -200,8 +242,8 @@ Get your API key at: https://makersuite.google.com/app/apikey
 
 Enter your GEMINI API key: AIza...
 
-✓ Created .env file
-✓ Created config file
+✓ API key file: ~/.termivox/.env
+✓ Created config file: ~/.termivox/settings.json
 
 ============================================================
 ✅ Setup Complete!

@@ -125,6 +125,9 @@ def setup_ai_enhancement() -> Optional[dict]:
     print("  • Removes filler words")
     print("  • Processes voice commands")
     print()
+    print("Your dictated text will be sent to the provider you choose.")
+    print("Your voice stays on this computer.")
+    print()
 
     if not prompt_yes_no("Enable AI enhancement?", default=False):
         return None
