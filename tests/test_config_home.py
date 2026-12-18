@@ -5,6 +5,7 @@ Each test runs in an empty home directory, with no microphone, display,
 network or real API key.
 """
 
+import importlib
 import json
 import os
 import stat
@@ -64,7 +65,7 @@ def start_termivox(monkeypatch, *args):
              "termivox.ui.tray_interface", "termivox.ui.widget_interface")
     with mock.patch.dict(sys.modules, {name: mock.MagicMock() for name in stubs}):
         sys.modules.pop("termivox.main", None)
-        from termivox import main
+        main = importlib.import_module("termivox.main")
         monkeypatch.setattr(main, "Recognizer", recognizer)
         monkeypatch.setattr(main, "create_ai_service", lambda **_: mock.MagicMock(
             api_key=os.environ.get("GEMINI_API_KEY")))

@@ -1,6 +1,8 @@
 import vosk
 import pyaudio
 import json
+import queue
+import threading
 from pathlib import Path
 from typing import Optional
 from termivox import paths
@@ -16,6 +18,15 @@ from termivox.ai.ai_service import create_ai_service, AIService
 
 ## 🔄 **Trinity Response to recognizer.py**
 
+# The microphone is read in blocks of 4000 samples, a quarter of a second each
+BLOCK_SAMPLES = 4000
+SAMPLE_RATE = 16000
+
+# In "sentence" mode, silence after which the pending text goes to the AI. Vosk
+# writes no punctuation, so waiting for a period would hold back most sentences.
+AI_SILENCE_SECONDS = 1.0
+
+
 class Recognizer:
     def __init__(self, lang="en", auto_space=True, ai_service: Optional[AIService] = None,
                  ai_buffer_mode="sentence", ai_buffer_size=50):
@@ -29,6 +40,9 @@ class Recognizer:
         self.ai_buffer_size = ai_buffer_size  # Max characters before forcing AI refinement
         self._ai_buffer = []  # Buffer for accumulating text before AI refinement
         self._ai_buffer_chars = 0  # Character count in buffer
+        self._silent_seconds = 0.0  # Silence heard since the last speech
+        self._closing = threading.Event()
+        self._reader = None  # Thread reading the microphone
 
         # Find the model using search paths
         model_path = self._find_model(lang)
@@ -39,7 +53,7 @@ class Recognizer:
             )
 
         self.model = vosk.Model(str(model_path))
-        self.recognizer = vosk.KaldiRecognizer(self.model, 16000)
+        self.recognizer = vosk.KaldiRecognizer(self.model, SAMPLE_RATE)
         self.p = pyaudio.PyAudio()
         self.stream = self.p.open(format=pyaudio.paInt16, channels=1, rate=16000, input=True, frames_per_buffer=8000)
         self.stream.start_stream()
@@ -85,7 +99,6 @@ class Recognizer:
     def listen(self, trigger_word_start=None, trigger_word_end=None, stop_on_keyboard_interrupt=True):
         # Listen to microphone and yield transcribed text with voice editing, punctuation, and system command support
         import subprocess
-        import threading
         import sys
         stop_flag = {'stop': False}
 
@@ -189,20 +202,24 @@ class Recognizer:
             edit_map = edit_map_en
             system_command_map = system_command_map_en
         listening = trigger_word_start is None  # If no trigger, always listen
-        while True:
+        for data in self._microphone_blocks():
             if stop_flag['stop']:
                 break
-            data = self.stream.read(4000, exception_on_overflow=False)
 
-            # Skip processing if paused (toggle control)
-            if self._paused:
+            # Paused (toggle control): type what was said before the pause, then skip
+            if data is None:
+                if self._ai_buffer:
+                    yield self._refined_buffer()
                 continue
 
             if self.recognizer.AcceptWaveform(data):
                 result = json.loads(self.recognizer.Result())
                 text = result.get("text", "")
                 if not text:
+                    if self._silence_ends_sentence():
+                        yield self._refined_buffer()
                     continue
+                self._silent_seconds = 0.0
                 lowered = text.lower().strip()
                 # Handle trigger to start recognition
                 if trigger_word_start and not listening:
@@ -215,6 +232,9 @@ class Recognizer:
                         break
                 if not listening:
                     continue
+                # Commands act after the text dictated before them
+                if self._ai_buffer and (lowered in system_command_map or lowered in edit_map):
+                    yield self._refined_buffer()
                 # System command trigger
                 if lowered in system_command_map:
                     subprocess.run(system_command_map[lowered])
@@ -251,15 +271,59 @@ class Recognizer:
 
                     # Check if we should flush the buffer
                     if self._should_flush_ai_buffer(final_text):
-                        refined_text = self._flush_ai_buffer()
-                        if refined_text:
-                            # Add space after AI-refined text if auto_space is enabled
-                            if self.auto_space and not refined_text.endswith(" "):
-                                refined_text += " "
-                            yield refined_text
+                        yield self._refined_buffer()
                 else:
                     # No AI: yield text immediately (original behavior)
                     yield final_text
+            elif json.loads(self.recognizer.PartialResult()).get("partial"):
+                self._silent_seconds = 0.0
+            elif self._silence_ends_sentence():
+                yield self._refined_buffer()
+
+    def _microphone_blocks(self):
+        """
+        Yield microphone audio block by block, or None while paused.
+
+        A thread does the reading, so speech is kept while the AI answers or
+        while text is being typed.
+        """
+        blocks = queue.Queue()
+
+        def read():
+            try:
+                while not self._closing.is_set():
+                    data = self.stream.read(BLOCK_SAMPLES, exception_on_overflow=False)
+                    blocks.put(None if self._paused else data)
+            except Exception as e:
+                blocks.put(e)
+
+        self._closing.clear()
+        self._reader = threading.Thread(target=read, daemon=True)
+        self._reader.start()
+        try:
+            while True:
+                block = blocks.get()
+                if isinstance(block, Exception):
+                    raise block
+                yield block
+        finally:
+            self._closing.set()
+
+    def _silence_ends_sentence(self) -> bool:
+        """Count one more silent block; True when the pending text should go to the AI."""
+        self._silent_seconds += BLOCK_SAMPLES / SAMPLE_RATE
+        return (
+            bool(self._ai_buffer)
+            and self.ai_buffer_mode == "sentence"
+            and self._silent_seconds >= AI_SILENCE_SECONDS
+        )
+
+    def _refined_buffer(self) -> str:
+        """Send the pending text to the AI and return it ready to type."""
+        refined_text = self._flush_ai_buffer()
+        if refined_text and self.auto_space and not refined_text.endswith(" "):
+            refined_text += " "
+        return refined_text
 
     def pause(self):
         """
@@ -364,6 +428,11 @@ class Recognizer:
             refined = self._flush_ai_buffer()
             if refined:
                 print(f"[Final AI flush]: {refined}")
+
+        # Stop reading before the stream is closed under the reader
+        self._closing.set()
+        if self._reader:
+            self._reader.join(timeout=2)
 
         self.stream.stop_stream()
         self.stream.close()

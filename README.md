@@ -382,13 +382,15 @@ Edit `~/.termivox/settings.json` to customize behavior:
 ### AI Configuration Options
 
 **Providers:**
-- `"gemini"` - Google Gemini (default: gemini-2.0-flash-exp)
+- `"gemini"` - Google Gemini (default: gemini-flash-lite-latest)
 - `"openai"` - OpenAI GPT (default: gpt-4o-mini)
 
 **Buffer Modes:**
 - `"realtime"` - Refine every phrase immediately (slower, most accurate)
-- `"sentence"` - Wait for sentence completion (balanced)
-- `"paragraph"` - Wait for paragraph breaks (faster, less frequent)
+- `"sentence"` - Refine after one second of silence, or a spoken period (balanced)
+- `"paragraph"` - Wait for "new paragraph" (fewer requests)
+
+In every mode, text also goes to the AI once it reaches `buffer_size` characters.
 
 **API keys**, in `~/.termivox/.env` or in your environment (which wins if both are set):
 ```bash
