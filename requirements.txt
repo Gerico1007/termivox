@@ -5,6 +5,7 @@ pyaudio
 numpy
 speechrecognition
 python-dotenv>=1.0.0    # Environment variable loading
+requests>=2.28.0        # Voice model download
 
 # Toggle control interfaces
 pynput>=1.7.6           # Global hotkey support

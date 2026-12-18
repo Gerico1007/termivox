@@ -95,16 +95,17 @@ def download_voice_model(lang: str = 'en'):
     print("This may take a few minutes...")
 
     try:
-        from termivox.download_model import main as download_main
-        # Call download model
-        sys.argv = ['download_model', '--lang', lang]
-        download_main()
-        print("✓ Voice model downloaded successfully")
-        return True
+        from termivox.download_model import download_model
+        downloaded = download_model(lang)
     except Exception as e:
         print(f"✗ Failed to download model: {e}")
-        print("You can download it manually later with: termivox-download-model")
-        return False
+        downloaded = False
+
+    if downloaded:
+        print("✓ Voice model ready")
+    else:
+        print(f"You can download it later with: termivox-download-model --lang {lang}")
+    return downloaded
 
 
 def setup_ai_enhancement() -> Optional[dict]:
