@@ -29,7 +29,7 @@ setup(
         "Source Code": "https://github.com/Gerico1007/termivox",
     },
     package_dir={"termivox": "src"},
-    packages=["termivox", "termivox.voice", "termivox.bridge", "termivox.ui", "termivox.utils", "termivox.ai"],
+    packages=["termivox", "termivox.voice", "termivox.bridge", "termivox.ui", "termivox.utils"],
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: End Users/Desktop",
@@ -55,10 +55,7 @@ setup(
         "pystray>=0.19.5",
         "Pillow>=10.0.0",
         "speechrecognition>=3.10.0",
-        "python-dotenv>=1.0.0",
         "requests>=2.28.0",
-        "google-generativeai>=0.3.0",
-        "openai>=1.0.0",
     ],
     extras_require={
         "dev": [

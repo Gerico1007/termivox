@@ -15,18 +15,9 @@ Termivox is a Linux-based voice recognition system that transforms your speech i
 - **Voice-controlled system commands** - Copy, paste, click, scroll by voice
 - **Multi-language support** - English and French recognition
 - **Toggle control** - Pause/resume recognition instantly like a guitar pedal
-- **Local by default** - Without AI enhancement, your voice and text stay on your computer
+- **Private** - Recognition runs on your computer. Your voice and your text are not sent anywhere
 
-### 🔒 Privacy
-
-| | Your voice | The recognized text |
-|---|---|---|
-| AI enhancement off (default) | stays on your computer | stays on your computer |
-| AI enhancement on | stays on your computer | is sent to Google Gemini or OpenAI, with your own API key |
-
-AI enhancement is off until you turn it on in `termivox init` or with
-`termivox --ai`. When it is on, everything you dictate goes to the provider you
-chose, under that provider's terms.
+The only download is the voice model, once, during setup.
 
 ---
 
@@ -37,9 +28,6 @@ chose, under that provider's terms.
 - Pause and resume with the hotkey or the widget
 
 **Fragile:**
-- **AI refinement.** It needs an API key with available credit and adds a delay to
-  each sentence. When a request fails, the raw text is typed and the reason appears
-  only in the terminal. It can also rephrase more than you want.
 - **Voice commands and spoken punctuation.** They act only when Vosk hears the exact
   words. "Scroll down" or "nouvelle ligne" are often heard as something else, and
   then typed as text.
@@ -50,8 +38,8 @@ chose, under that provider's terms.
 - **Stopping.** With the widget open, Ctrl+C can freeze during shutdown. Closing the
   terminal ends Termivox.
 - **Foot pedal, MIDI and other hardware** are placeholders. They do nothing yet.
-- **Automated tests** cover the configuration and the AI buffering. The
-  microphone, typing, hotkey, widget and tray are only tested by hand.
+- **Automated tests** cover the configuration and what is typed for what is heard.
+  The real microphone, hotkey, widget and tray are only tested by hand.
 
 ---
 
@@ -63,34 +51,6 @@ chose, under that provider's terms.
 - **Punctuation by voice** - Say "comma", "period", "question mark"
 - **Edit commands** - "new line", "tab", "new paragraph"
 - **System commands** - "copy", "paste", "click", "scroll up/down"
-
-### 🤖 AI Enhancement (optional, sends your text to a cloud provider)
-Refine the recognized text with Google Gemini or OpenAI:
-
-- **Multi-provider support** - Google Gemini or OpenAI GPT
-- **Intelligent understanding** - Handles natural speech patterns, hesitations, mixed languages
-- **Bilingual** - Asks the AI to follow French, English or a mix of both
-- **Smart punctuation** - Voice commands applied intelligently
-- **Context preservation** - Maintains your intent and style
-- **Buffering modes** - Realtime, sentence, or paragraph-based refinement
-
-**How it works:**
-```
-Your speech → Vosk transcription → AI refinement → Text output
-```
-
-The AI understands:
-- Natural speaking rhythm (pauses, "euh", "um")
-- Mixed French/English in same sentence
-- Technical terms preservation (Termivox, toggle, etc.)
-- Voice punctuation commands ("comma", "virgule", "period")
-
-**Example transformations:**
-```
-🎤 "ok là j'suis dans le métro euh attends... oui bref fais un paragraphe pour dire que Termivox fonctionne parfaitement virgule et que je vais l'utiliser pour écrire mes notes"
-
-✨ "Termivox fonctionne parfaitement, et je vais l'utiliser pour écrire mes notes."
-```
 
 ### 🎛️ Toggle Control
 Control voice recognition ON/OFF with multiple interfaces:
@@ -141,7 +101,7 @@ sudo apt install python3-pyaudio xdotool sox portaudio19-dev -y
 sudo apt install pipx
 pipx ensurepath
 
-# Install Termivox (includes AI support)
+# Install Termivox
 pipx install termivox
 
 # Run first-time setup
@@ -150,7 +110,7 @@ termivox init
 
 **Using pip (global/venv installation):**
 ```bash
-# Install Termivox (includes AI support)
+# Install Termivox
 pip install termivox
 
 # Run first-time setup
@@ -173,7 +133,6 @@ termivox init
 
 3. **Install in development mode:**
    ```bash
-   # Install with all dependencies (includes AI support)
    pip install -e .
    ```
 
@@ -189,10 +148,7 @@ The `termivox init` command provides an interactive setup wizard that:
 1. ✅ Checks system dependencies
 2. 🌍 Lets you choose language (English/French)
 3. 📥 Downloads voice recognition model
-4. 🤖 Optionally configures AI enhancement
-   - Choose provider (Gemini/OpenAI)
-   - Add API key
-5. 📝 Creates configuration files
+4. 📝 Creates the configuration file
 
 **Example:**
 ```bash
@@ -217,34 +173,6 @@ Choice [1-2] (default: 1): 1
 📥 Downloading voice model (en)...
 ✓ Voice model ready
 
-🤖 AI Enhancement Setup
-
-AI enhancement refines your voice transcription:
-  • Corrects grammar naturally
-  • Handles bilingual input (French/English)
-  • Removes filler words
-  • Processes voice commands
-
-Your dictated text will be sent to the provider you choose.
-Your voice stays on this computer.
-
-Enable AI enhancement? [y/N]: y
-
-Choose AI provider:
-  → 1. Google Gemini (recommended, free tier available)
-    2. OpenAI GPT (requires paid account)
-    3. Skip for now
-
-Choice [1-3] (default: 1): 1
-
-📝 GEMINI API Key
-Get your API key at: https://makersuite.google.com/app/apikey
-
-Enter your GEMINI API key: AIza...
-
-✓ API key file: ~/.termivox/.env
-✓ Created config file: ~/.termivox/settings.json
-
 ============================================================
 ✅ Setup Complete!
 ============================================================
@@ -253,8 +181,6 @@ Next steps:
   1. Run: termivox
   2. Press Ctrl+Alt+V to toggle voice recognition
   3. Speak naturally - your words will be typed!
-
-🤖 AI Enhancement: GEMINI (enabled)
 
 For help: termivox --help
 ```
@@ -282,11 +208,6 @@ termivox init                    # Interactive setup wizard
 termivox                         # Run with default settings
 termivox --lang fr               # Use French
 termivox --no-toggle             # Disable toggle (always-on mode)
-```
-
-**AI configuration:**
-```bash
-termivox --ai                    # Configure AI enhancement
 ```
 
 **Help and version:**
@@ -379,14 +300,12 @@ Termivox keeps all your files in one directory, `~/.termivox`:
 | File | Content |
 |---|---|
 | `~/.termivox/settings.json` | Configuration |
-| `~/.termivox/.env` | API keys, readable by you only |
 | `~/.termivox/models/` | Voice models |
 
 `termivox init` creates them and `termivox` reads them, whatever directory you
 start it from. To use another configuration once, run
-`termivox --config path/to/settings.json`. Files created by version 0.1.3 in
-`~/.config/termivox` are copied over the first time you start Termivox. A `.env`
-kept in a source checkout is no longer read, so move it to `~/.termivox/.env`.
+`termivox --config path/to/settings.json`. Settings created by version 0.1.3 in
+`~/.config/termivox` are copied over the first time you start Termivox.
 
 Edit `~/.termivox/settings.json` to customize behavior:
 
@@ -410,34 +329,8 @@ Edit `~/.termivox/settings.json` to customize behavior:
   "voice": {
     "language": "en",             // Default language
     "auto_space": true            // Auto-add spaces
-  },
-  "ai": {
-    "enabled": false,             // true sends your dictated text to the provider
-    "provider": "gemini",         // "gemini" or "openai"
-    "model": null,                // null = use default model
-    "buffer_mode": "sentence",    // "realtime", "sentence", "paragraph"
-    "buffer_size": 50             // Max characters before forcing refinement
   }
 }
-```
-
-### AI Configuration Options
-
-**Providers:**
-- `"gemini"` - Google Gemini (default: gemini-flash-lite-latest)
-- `"openai"` - OpenAI GPT (default: gpt-4o-mini)
-
-**Buffer Modes:**
-- `"realtime"` - Refine every phrase immediately (slower, most accurate)
-- `"sentence"` - Refine after one second of silence, or a spoken period (balanced)
-- `"paragraph"` - Wait for "new paragraph" (fewer requests)
-
-In every mode, text also goes to the AI once it reaches `buffer_size` characters.
-
-**API keys**, in `~/.termivox/.env` or in your environment (which wins if both are set):
-```bash
-GEMINI_API_KEY=your_gemini_key_here
-OPENAI_API_KEY=your_openai_key_here
 ```
 
 **Custom Hotkey Examples:**
@@ -458,9 +351,6 @@ termivox/
 │   ├── voice/
 │   │   ├── recognizer.py          # Vosk voice recognition engine
 │   │   └── __init__.py
-│   ├── ai/                        # AI enhancement layer (NEW!)
-│   │   ├── ai_service.py          # Multi-provider AI abstraction
-│   │   └── __init__.py
 │   ├── bridge/
 │   │   ├── xdotool_bridge.py      # System command executor
 │   │   └── __init__.py
@@ -479,7 +369,7 @@ termivox/
 ├── voice_models/                  # Vosk language models
 │   └── vosk-model-small-en-us-0.15/
 ├── tests/                         # Automated tests (pytest)
-├── .env.example                   # API key template (NEW!)
+├── explorations/                  # Ideas tried and set aside, not maintained
 ├── requirements.txt               # Python dependencies
 ├── run.sh                         # Launch script
 ├── download_model.py              # Model downloader
@@ -498,8 +388,7 @@ termivox/
 - `pystray` - System tray icon
 - `Pillow` - Icon generation
 - `xdotool` - System command execution
-- `google-generativeai` - Gemini AI (optional)
-- `openai` - OpenAI GPT (optional)
+- `requests` - Voice model download
 
 **System Packages:**
 - `python3-pyaudio` - PyAudio bindings
@@ -556,7 +445,7 @@ termivox-test --lang fr  # French
 termivox-test --lang en  # English
 ```
 
-**Automated tests** (no microphone, display or API key needed):
+**Automated tests** (no microphone or display needed):
 ```bash
 pip install -e '.[dev]'
 pytest
@@ -622,10 +511,20 @@ MIT License - See LICENSE file for details
 
 ---
 
+## 🧭 An idea we explored: AI refinement
+
+Version 0.1.3 could send the recognized text to Google Gemini or OpenAI to fix its
+grammar, punctuation and mixed French and English. We tried it, set it aside, and do
+not maintain it. Termivox is now local dictation only: no AI service, no API key.
+
+If you are curious, the code, what we learned and how to put it back are in
+[`explorations/ai-refinement/`](explorations/ai-refinement/). It is not part of the
+installed package.
+
+---
+
 ## 🔮 Roadmap
 
-- [x] AI-powered transcription enhancement (Gemini, OpenAI)
-- [x] Multilingual AI understanding (French/English)
 - [ ] Voice command macros
 - [ ] Custom wake word support
 - [ ] GUI settings editor
@@ -634,7 +533,6 @@ MIT License - See LICENSE file for details
 - [ ] Additional language models (Spanish, German, etc.)
 - [ ] Plugin system for custom commands
 - [ ] Cloud sync for settings (optional)
-- [ ] Real-time AI streaming (word-by-word refinement)
 
 ---
 

@@ -3,9 +3,7 @@ Termivox Initialization Wizard
 
 Interactive setup for first-time users:
 - Downloads voice models
-- Configures AI enhancement
-- Creates .env file
-- Sets up config
+- Creates the config file
 
 ♠️ Nyro: Setup flow orchestration
 🎸 JamAI: Smooth onboarding experience
@@ -16,7 +14,6 @@ import copy
 import os
 import sys
 import json
-from typing import Optional
 
 from termivox import paths
 from termivox.ui.config_loader import ConfigLoader
@@ -110,106 +107,12 @@ def download_voice_model(lang: str = 'en'):
     return downloaded
 
 
-def setup_ai_enhancement() -> Optional[dict]:
-    """
-    Interactive AI setup.
-
-    Returns:
-        dict with ai_provider and api_key, or None to skip
-    """
-    print("\n🤖 AI Enhancement Setup")
-    print()
-    print("AI enhancement refines your voice transcription:")
-    print("  • Corrects grammar naturally")
-    print("  • Handles bilingual input (French/English)")
-    print("  • Removes filler words")
-    print("  • Processes voice commands")
-    print()
-    print("Your dictated text will be sent to the provider you choose.")
-    print("Your voice stays on this computer.")
-    print()
-
-    if not prompt_yes_no("Enable AI enhancement?", default=False):
-        return None
-
-    # Choose provider
-    provider = prompt_choice(
-        "Choose AI provider:",
-        ["Google Gemini (recommended, free tier available)",
-         "OpenAI GPT (requires paid account)",
-         "Skip for now"],
-        default=0
-    )
-
-    if "Skip" in provider:
-        return None
-
-    # Map choice to provider name
-    if "Gemini" in provider:
-        provider_name = "gemini"
-        api_key_name = "GEMINI_API_KEY"
-        api_url = "https://makersuite.google.com/app/apikey"
-    else:
-        provider_name = "openai"
-        api_key_name = "OPENAI_API_KEY"
-        api_url = "https://platform.openai.com/api-keys"
-
-    print(f"\n📝 {provider_name.upper()} API Key")
-    print(f"Get your API key at: {api_url}")
-    print()
-
-    api_key = input(f"Enter your {provider_name.upper()} API key (or press Enter to skip): ").strip()
-
-    if not api_key:
-        print("⚠️  No API key provided. AI enhancement will be disabled.")
-        print(f"You can add it later by running: termivox --ai")
-        return None
-
-    return {
-        'provider': provider_name,
-        'api_key': api_key,
-        'api_key_name': api_key_name
-    }
-
-
-def create_env_file(ai_config: Optional[dict] = None):
-    """
-    Write the API key to ~/.termivox/.env, readable by the user only.
-
-    Other lines already in the file are kept, so running the wizard again
-    without giving a key does not erase the one saved before.
-    """
-    env_file = paths.env_file()
-
-    if env_file.exists():
-        lines = env_file.read_text().splitlines()
-    else:
-        lines = [
-            "# Termivox API keys, written by 'termivox init' and 'termivox --ai'",
-            "# GEMINI_API_KEY=your_gemini_api_key_here",
-            "# OPENAI_API_KEY=your_openai_api_key_here",
-        ]
-
-    if ai_config:
-        name = ai_config['api_key_name']
-        lines = [line for line in lines if not line.startswith(f"{name}=")]
-        lines.append(f"{name}={ai_config['api_key']}")
-
-    env_file.touch(mode=0o600)
-    env_file.chmod(0o600)
-    env_file.write_text("\n".join(lines) + "\n")
-
-    print(f"✓ API key file: {env_file}")
-
-
-def create_config_file(lang: str, ai_enabled: bool, ai_provider: str = 'gemini'):
+def create_config_file(lang: str):
     """Create or update config file."""
     config_file = paths.settings_file()
 
     config = copy.deepcopy(ConfigLoader.DEFAULT_CONFIG)
     config["voice"]["language"] = lang
-    config["ai"]["enabled"] = ai_enabled
-    config["ai"]["provider"] = ai_provider
 
     with open(config_file, 'w') as f:
         json.dump(config, f, indent=2)
@@ -245,19 +148,8 @@ def run_init_wizard():
     if prompt_yes_no(f"\nDownload {lang} voice model?", default=True):
         download_voice_model(lang_code)
 
-    # AI setup
-    ai_config = setup_ai_enhancement()
-
-    # Create .env file
-    print("\n📝 Creating configuration files...")
-    create_env_file(ai_config)
-
-    # Create config file
-    create_config_file(
-        lang_code,
-        ai_enabled=ai_config is not None,
-        ai_provider=ai_config['provider'] if ai_config else 'gemini'
-    )
+    print("\n📝 Creating the configuration file...")
+    create_config_file(lang_code)
 
     # Final summary
     print("\n" + "=" * 60)
@@ -270,54 +162,9 @@ def run_init_wizard():
     print("  3. Speak naturally - your words will be typed!")
     print()
 
-    if ai_config:
-        print(f"🤖 AI Enhancement: {ai_config['provider'].upper()} (enabled)")
-    else:
-        print("💡 Tip: Enable AI later with: termivox --ai")
-
-    print()
     print("For help: termivox --help")
     print("Documentation: https://github.com/Gerico1007/termivox")
     print()
-
-    return 0
-
-
-def configure_ai():
-    """Configure AI enhancement interactively."""
-    show_banner()
-    print("🤖 AI Enhancement Configuration\n")
-
-    paths.prepare_home()
-
-    # Run AI setup
-    ai_config = setup_ai_enhancement()
-
-    if ai_config is None:
-        print("\n⚠️  AI enhancement not configured.")
-        return 0
-
-    create_env_file(ai_config)
-
-    # Turn AI on in the settings, creating them if `termivox init` never ran
-    config_file = paths.settings_file()
-    if config_file.exists():
-        with open(config_file, 'r') as f:
-            config = json.load(f)
-
-        config.setdefault('ai', {})
-        config['ai']['enabled'] = True
-        config['ai']['provider'] = ai_config['provider']
-
-        with open(config_file, 'w') as f:
-            json.dump(config, f, indent=2)
-
-        print(f"✓ Updated config file: {config_file}")
-    else:
-        create_config_file('en', ai_enabled=True, ai_provider=ai_config['provider'])
-
-    print(f"\n✅ AI Enhancement configured: {ai_config['provider'].upper()}")
-    print("\nRun 'termivox' to start using AI-enhanced voice recognition!")
 
     return 0
 

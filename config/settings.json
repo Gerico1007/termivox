@@ -29,12 +29,5 @@
     "language": "en",
     "auto_space": true
   },
-  "ai": {
-    "enabled": false,
-    "provider": "gemini",
-    "model": null,
-    "buffer_mode": "sentence",
-    "buffer_size": 50
-  },
   "audio_feedback": false
 }
