@@ -3,6 +3,7 @@ import pyaudio
 import json
 from pathlib import Path
 from typing import Optional
+from termivox import paths
 from termivox.ai.ai_service import create_ai_service, AIService
 
 ##**Mia + Miette + JeremyAI Activate!**
@@ -68,7 +69,7 @@ class Recognizer:
 
         search_paths = [
             # User's home directory
-            Path.home() / ".termivox" / "models" / model_name,
+            paths.models_dir() / model_name,
             # Current working directory
             Path.cwd() / "voice_models" / model_name,
             # Package directory

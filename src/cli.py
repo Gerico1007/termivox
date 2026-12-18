@@ -13,22 +13,6 @@ Handles all CLI commands:
 """
 
 import sys
-import argparse
-import os
-from pathlib import Path
-
-
-def get_termivox_dir():
-    """Get the Termivox directory (where .env should be stored)."""
-    # Check if running from installed package or source
-    if os.path.exists('config/settings.json'):
-        # Running from source
-        return Path.cwd()
-    else:
-        # Running from installed package - use user's home config dir
-        config_dir = Path.home() / '.config' / 'termivox'
-        config_dir.mkdir(parents=True, exist_ok=True)
-        return config_dir
 
 
 def show_welcome():
@@ -53,7 +37,7 @@ def show_enhanced_help():
     print()
     print("OPTIONS:")
     print("  --lang LANG       Language code (en, fr)")
-    print("  --config PATH     Path to config file (default: config/settings.json)")
+    print("  --config PATH     Path to config file (default: ~/.termivox/settings.json)")
     print("  --no-toggle       Disable toggle interfaces")
     print("  --ai              Configure AI enhancement")
     print("  --help, -h        Show this help message")
@@ -76,6 +60,11 @@ def show_enhanced_help():
     print("  termivox                   # Run normally")
     print("  termivox --lang fr         # Use French")
     print("  termivox --ai              # Configure AI")
+    print()
+    print("FILES:")
+    print("  ~/.termivox/settings.json  Configuration")
+    print("  ~/.termivox/.env           API keys")
+    print("  ~/.termivox/models/        Voice models")
     print()
     print("DOCUMENTATION:")
     print("  https://github.com/Gerico1007/termivox#readme")

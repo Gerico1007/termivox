@@ -328,7 +328,21 @@ python src/main.py --lang fr
 
 ## ⚙️ Configuration
 
-Edit `config/settings.json` to customize behavior:
+Termivox keeps all your files in one directory, `~/.termivox`:
+
+| File | Content |
+|---|---|
+| `~/.termivox/settings.json` | Configuration |
+| `~/.termivox/.env` | API keys, readable by you only |
+| `~/.termivox/models/` | Voice models |
+
+`termivox init` creates them and `termivox` reads them, whatever directory you
+start it from. To use another configuration once, run
+`termivox --config path/to/settings.json`. Files created by version 0.1.3 in
+`~/.config/termivox` are copied over the first time you start Termivox. A `.env`
+kept in a source checkout is no longer read, so move it to `~/.termivox/.env`.
+
+Edit `~/.termivox/settings.json` to customize behavior:
 
 ```json
 {
@@ -372,9 +386,8 @@ Edit `config/settings.json` to customize behavior:
 - `"sentence"` - Wait for sentence completion (balanced)
 - `"paragraph"` - Wait for paragraph breaks (faster, less frequent)
 
-**Environment Variables:**
+**API keys**, in `~/.termivox/.env` or in your environment (which wins if both are set):
 ```bash
-# In .env file
 GEMINI_API_KEY=your_gemini_key_here
 OPENAI_API_KEY=your_openai_key_here
 ```
@@ -392,6 +405,7 @@ OPENAI_API_KEY=your_openai_key_here
 termivox/
 ├── src/
 │   ├── main.py                    # Main entry point with toggle support
+│   ├── paths.py                   # Where user files live (~/.termivox)
 │   ├── test_voice_script.py       # Standalone testing utility
 │   ├── voice/
 │   │   ├── recognizer.py          # Vosk voice recognition engine
@@ -413,9 +427,10 @@ termivox/
 │   └── utils/
 │       └── __init__.py
 ├── config/
-│   └── settings.json              # User configuration
+│   └── settings.json              # Shipped defaults, used until `termivox init` runs
 ├── voice_models/                  # Vosk language models
 │   └── vosk-model-small-en-us-0.15/
+├── tests/                         # Automated tests (pytest)
 ├── .env.example                   # API key template (NEW!)
 ├── requirements.txt               # Python dependencies
 ├── run.sh                         # Launch script
@@ -500,13 +515,13 @@ python src/test_voice_script.py --lang en  # English
 
 **Hotkey doesn't work:**
 - Check terminal for errors
-- Try different hotkey in `config/settings.json`
+- Try different hotkey in `~/.termivox/settings.json`
 - Ensure pynput is installed: `pip list | grep pynput`
 
 **No voice recognition:**
 - Check microphone: `arecord -l`
 - Test PyAudio: `python -c "import pyaudio; print('OK')"`
-- Verify Vosk model downloaded in `voice_models/`
+- Verify Vosk model downloaded in `~/.termivox/models/`
 
 **Widget not visible:**
 - Enable in config: `"widget": {"enabled": true}`

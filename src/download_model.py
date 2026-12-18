@@ -1,7 +1,8 @@
 import os
 import zipfile
 import requests
-from pathlib import Path
+
+from termivox import paths
 
 # Model URLs
 MODELS = {
@@ -17,7 +18,7 @@ MODELS = {
 
 def get_models_dir():
     """Get the user's termivox models directory."""
-    models_dir = Path.home() / ".termivox" / "models"
+    models_dir = paths.models_dir()
     models_dir.mkdir(parents=True, exist_ok=True)
     return models_dir
 

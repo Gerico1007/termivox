@@ -13,6 +13,8 @@ import os
 from typing import Dict, Any
 from pathlib import Path
 
+from termivox import paths
+
 
 class ConfigLoader:
     """
@@ -76,14 +78,10 @@ class ConfigLoader:
         if config_path:
             search_paths.append(Path(config_path))
 
-        # 2. User config directory (~/.termivox/settings.json)
-        user_config = Path.home() / ".termivox" / "settings.json"
-        search_paths.append(user_config)
+        # 2. The user's settings, written by `termivox init`
+        search_paths.append(paths.settings_file())
 
-        # 3. Current working directory
-        search_paths.append(Path("config/settings.json"))
-
-        # 4. Package bundled config
+        # 3. Package bundled config
         try:
             package_dir = Path(__file__).parent.parent.parent
             bundled_config = package_dir / "config" / "settings.json"
@@ -130,14 +128,15 @@ class ConfigLoader:
         return deep_merge(ConfigLoader.DEFAULT_CONFIG, config)
 
     @staticmethod
-    def save(config: Dict[str, Any], config_path="config/settings.json"):
+    def save(config: Dict[str, Any], config_path=None):
         """
         Save configuration to file.
 
         Args:
             config: Configuration dictionary
-            config_path: Path to settings.json
+            config_path: Path to settings.json (default: ~/.termivox/settings.json)
         """
+        config_path = config_path or paths.settings_file()
         try:
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
             with open(config_path, 'w') as f:

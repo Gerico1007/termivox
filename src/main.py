@@ -12,11 +12,13 @@ Main entry point with support for multiple toggle interfaces:
 🌿 Aureon: The complete bridge - from voice to action, with control
 """
 
+import os
 import sys
 import argparse
 import threading
 import time
 from dotenv import load_dotenv
+from termivox import paths
 from termivox.voice.recognizer import Recognizer
 from termivox.bridge.xdotool_bridge import XdotoolBridge
 from termivox.ui.toggle_controller import ToggleController
@@ -49,9 +51,6 @@ def voice_recognition_loop(recognizer, xdotool_bridge):
 
 
 def main():
-    # Load environment variables from .env file
-    load_dotenv()
-
     parser = argparse.ArgumentParser(
         description="Termivox - Voice Recognition with Toggle Control"
     )
@@ -62,8 +61,8 @@ def main():
     )
     parser.add_argument(
         '--config',
-        default='config/settings.json',
-        help='Path to configuration file'
+        default=None,
+        help='Path to configuration file (default: ~/.termivox/settings.json)'
     )
     parser.add_argument(
         '--no-toggle',
@@ -71,8 +70,12 @@ def main():
         help='Disable toggle interfaces (original behavior)'
     )
     args = parser.parse_args()
+    if args.config and not os.path.isfile(args.config):
+        parser.error(f"configuration file not found: {args.config}")
 
-    # Load configuration
+    # API keys and configuration both come from ~/.termivox
+    paths.prepare_home()
+    load_dotenv(paths.env_file())
     config = ConfigLoader.load(args.config)
 
     # Language priority: CLI arg > config file > default
@@ -82,7 +85,6 @@ def main():
     print("🎤 Termivox - Voice Recognition Bridge")
     print("=" * 60)
     print(f"Language: {lang}")
-    print(f"Config: {args.config}")
     print()
 
     # Initialize AI service if enabled
