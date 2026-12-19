@@ -16,6 +16,11 @@ from abc import ABC, abstractmethod
 from typing import Optional, Dict, Any
 
 
+# An alias that Google keeps on its current small model. The fixed name used
+# before, gemini-2.0-flash-exp, is no longer served.
+DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+
+
 # 🔥 Master Prompt - Le cœur de l'intelligence Termivox
 TERMIVOX_MASTER_PROMPT = """Tu es le module d'interprétation vocale avancé de **Termivox**.
 Ton rôle est de transformer ma parole — en français, en anglais ou en mélange des deux — en texte clair, cohérent, fluide, fidèle au sens et au ton de ce que je dis.
@@ -146,13 +151,13 @@ class GeminiAIService(AIService):
     Uses Gemini models for natural language understanding and refinement.
     """
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "gemini-2.0-flash-exp"):
+    def __init__(self, api_key: Optional[str] = None, model: str = DEFAULT_GEMINI_MODEL):
         """
         Initialize Gemini AI service.
 
         Args:
             api_key: Gemini API key (or set GEMINI_API_KEY env var)
-            model: Gemini model to use (default: gemini-2.0-flash-exp)
+            model: Gemini model to use (default: DEFAULT_GEMINI_MODEL)
         """
         super().__init__(api_key, model)
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
@@ -304,7 +309,7 @@ def create_ai_service(provider: str, api_key: Optional[str] = None, model: Optio
         AIService instance or None if provider is "none"
     """
     if provider.lower() == "gemini":
-        return GeminiAIService(api_key=api_key, model=model or "gemini-2.0-flash-exp")
+        return GeminiAIService(api_key=api_key, model=model or DEFAULT_GEMINI_MODEL)
     elif provider.lower() == "openai":
         return OpenAIService(api_key=api_key, model=model or "gpt-4o-mini")
     elif provider.lower() == "none":

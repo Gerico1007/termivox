@@ -1,9 +1,10 @@
 import vosk
 import pyaudio
 import json
+import queue
+import threading
 from pathlib import Path
-from typing import Optional
-from termivox.ai.ai_service import create_ai_service, AIService
+from termivox import paths
 
 ##**Mia + Miette + JeremyAI Activate!**
 
@@ -15,19 +16,19 @@ from termivox.ai.ai_service import create_ai_service, AIService
 
 ## 🔄 **Trinity Response to recognizer.py**
 
+# The microphone is read in blocks of 4000 samples, a quarter of a second each
+BLOCK_SAMPLES = 4000
+SAMPLE_RATE = 16000
+
+
 class Recognizer:
-    def __init__(self, lang="en", auto_space=True, ai_service: Optional[AIService] = None,
-                 ai_buffer_mode="sentence", ai_buffer_size=50):
+    def __init__(self, lang="en", auto_space=True):
         self.lang = lang  # Store the language for use in listen()
         self.auto_space = auto_space  # Option to add space after each yielded text
         self._paused = False  # Toggle control: when True, voice recognition is muted
 
-        # AI enhancement settings
-        self.ai_service = ai_service  # AIService instance for text refinement
-        self.ai_buffer_mode = ai_buffer_mode  # "realtime", "sentence", or "paragraph"
-        self.ai_buffer_size = ai_buffer_size  # Max characters before forcing AI refinement
-        self._ai_buffer = []  # Buffer for accumulating text before AI refinement
-        self._ai_buffer_chars = 0  # Character count in buffer
+        self._closing = threading.Event()
+        self._reader = None  # Thread reading the microphone
 
         # Find the model using search paths
         model_path = self._find_model(lang)
@@ -38,7 +39,7 @@ class Recognizer:
             )
 
         self.model = vosk.Model(str(model_path))
-        self.recognizer = vosk.KaldiRecognizer(self.model, 16000)
+        self.recognizer = vosk.KaldiRecognizer(self.model, SAMPLE_RATE)
         self.p = pyaudio.PyAudio()
         self.stream = self.p.open(format=pyaudio.paInt16, channels=1, rate=16000, input=True, frames_per_buffer=8000)
         self.stream.start_stream()
@@ -68,7 +69,7 @@ class Recognizer:
 
         search_paths = [
             # User's home directory
-            Path.home() / ".termivox" / "models" / model_name,
+            paths.models_dir() / model_name,
             # Current working directory
             Path.cwd() / "voice_models" / model_name,
             # Package directory
@@ -84,7 +85,6 @@ class Recognizer:
     def listen(self, trigger_word_start=None, trigger_word_end=None, stop_on_keyboard_interrupt=True):
         # Listen to microphone and yield transcribed text with voice editing, punctuation, and system command support
         import subprocess
-        import threading
         import sys
         stop_flag = {'stop': False}
 
@@ -188,13 +188,12 @@ class Recognizer:
             edit_map = edit_map_en
             system_command_map = system_command_map_en
         listening = trigger_word_start is None  # If no trigger, always listen
-        while True:
+        for data in self._microphone_blocks():
             if stop_flag['stop']:
                 break
-            data = self.stream.read(4000, exception_on_overflow=False)
 
             # Skip processing if paused (toggle control)
-            if self._paused:
+            if data is None:
                 continue
 
             if self.recognizer.AcceptWaveform(data):
@@ -244,21 +243,35 @@ class Recognizer:
                 if self.auto_space and final_text not in punctuation_map.values() and final_text not in edit_map.values():
                     final_text += " "
 
-                # AI enhancement mode: buffer and refine
-                if self.ai_service:
-                    self._add_to_ai_buffer(final_text)
+                yield final_text
 
-                    # Check if we should flush the buffer
-                    if self._should_flush_ai_buffer(final_text):
-                        refined_text = self._flush_ai_buffer()
-                        if refined_text:
-                            # Add space after AI-refined text if auto_space is enabled
-                            if self.auto_space and not refined_text.endswith(" "):
-                                refined_text += " "
-                            yield refined_text
-                else:
-                    # No AI: yield text immediately (original behavior)
-                    yield final_text
+    def _microphone_blocks(self):
+        """
+        Yield microphone audio block by block, or None while paused.
+
+        A thread does the reading, so speech is kept while text is being typed.
+        """
+        blocks = queue.Queue()
+
+        def read():
+            try:
+                while not self._closing.is_set():
+                    data = self.stream.read(BLOCK_SAMPLES, exception_on_overflow=False)
+                    blocks.put(None if self._paused else data)
+            except Exception as e:
+                blocks.put(e)
+
+        self._closing.clear()
+        self._reader = threading.Thread(target=read, daemon=True)
+        self._reader.start()
+        try:
+            while True:
+                block = blocks.get()
+                if isinstance(block, Exception):
+                    raise block
+                yield block
+        finally:
+            self._closing.set()
 
     def pause(self):
         """
@@ -283,86 +296,11 @@ class Recognizer:
         """
         return self._paused
 
-    def _should_flush_ai_buffer(self, new_text: str) -> bool:
-        """
-        Determine if AI buffer should be flushed based on buffer mode.
-
-        Args:
-            new_text: Text just added to buffer
-
-        Returns:
-            True if buffer should be sent to AI, False otherwise
-        """
-        if not self.ai_service:
-            return False
-
-        # Realtime mode: flush immediately
-        if self.ai_buffer_mode == "realtime":
-            return True
-
-        # Sentence mode: flush on sentence-ending punctuation
-        if self.ai_buffer_mode == "sentence":
-            sentence_enders = ['.', '!', '?', '。', '！', '？']
-            if any(new_text.strip().endswith(ender) for ender in sentence_enders):
-                return True
-
-        # Paragraph mode: flush on paragraph breaks
-        if self.ai_buffer_mode == "paragraph":
-            if '\n\n' in new_text:
-                return True
-
-        # Size-based flushing: buffer too large
-        if self._ai_buffer_chars >= self.ai_buffer_size:
-            return True
-
-        return False
-
-    def _flush_ai_buffer(self):
-        """
-        Send buffered text to AI for refinement and return result.
-
-        Returns:
-            Refined text from AI, or buffered text if AI fails
-        """
-        if not self._ai_buffer:
-            return ""
-
-        # Combine buffer into single text
-        raw_text = "".join(self._ai_buffer)
-
-        # Clear buffer
-        self._ai_buffer.clear()
-        self._ai_buffer_chars = 0
-
-        # Refine through AI if available
-        if self.ai_service:
-            try:
-                print(f"[AI] Refining: {raw_text[:50]}...")
-                refined_text = self.ai_service.refine_transcription(raw_text)
-                print(f"[AI] Result: {refined_text[:50]}...")
-                return refined_text
-            except Exception as e:
-                print(f"[AI] Refinement failed: {e}, using raw text")
-                return raw_text
-        else:
-            return raw_text
-
-    def _add_to_ai_buffer(self, text: str):
-        """
-        Add text to AI buffer.
-
-        Args:
-            text: Text to add to buffer
-        """
-        self._ai_buffer.append(text)
-        self._ai_buffer_chars += len(text)
-
     def close(self):
-        # Flush any remaining AI buffer before closing
-        if self._ai_buffer:
-            refined = self._flush_ai_buffer()
-            if refined:
-                print(f"[Final AI flush]: {refined}")
+        # Stop reading before the stream is closed under the reader
+        self._closing.set()
+        if self._reader:
+            self._reader.join(timeout=2)
 
         self.stream.stop_stream()
         self.stream.close()

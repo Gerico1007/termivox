@@ -8,10 +8,13 @@ Loads and validates settings.json configuration file.
 🌿 Aureon: Flexible configuration for every user's need
 """
 
+import copy
 import json
 import os
 from typing import Dict, Any
 from pathlib import Path
+
+from termivox import paths
 
 
 class ConfigLoader:
@@ -23,6 +26,7 @@ class ConfigLoader:
         hotkey_enabled = config['interfaces']['hotkey']['enabled']
     """
 
+    # config/settings.json ships the same values; a test keeps them equal
     DEFAULT_CONFIG = {
         "interfaces": {
             "hotkey": {
@@ -30,12 +34,12 @@ class ConfigLoader:
                 "key": "ctrl+alt+v"
             },
             "tray": {
-                "enabled": True
+                "enabled": False
             },
             "widget": {
-                "enabled": False,
+                "enabled": True,
                 "position": {"x": 100, "y": 100},
-                "size": {"width": 200, "height": 100},
+                "size": {"width": 160, "height": 70},
                 "always_on_top": True
             },
             "hardware": {
@@ -47,13 +51,6 @@ class ConfigLoader:
         "voice": {
             "language": "en",
             "auto_space": True
-        },
-        "ai": {
-            "enabled": False,
-            "provider": "gemini",
-            "model": None,
-            "buffer_mode": "sentence",
-            "buffer_size": 50
         },
         "audio_feedback": False
     }
@@ -76,14 +73,10 @@ class ConfigLoader:
         if config_path:
             search_paths.append(Path(config_path))
 
-        # 2. User config directory (~/.termivox/settings.json)
-        user_config = Path.home() / ".termivox" / "settings.json"
-        search_paths.append(user_config)
+        # 2. The user's settings, written by `termivox init`
+        search_paths.append(paths.settings_file())
 
-        # 3. Current working directory
-        search_paths.append(Path("config/settings.json"))
-
-        # 4. Package bundled config
+        # 3. Package bundled config
         try:
             package_dir = Path(__file__).parent.parent.parent
             bundled_config = package_dir / "config" / "settings.json"
@@ -104,7 +97,7 @@ class ConfigLoader:
                     continue
 
         print("[Config] No config file found, using defaults")
-        return ConfigLoader.DEFAULT_CONFIG.copy()
+        return copy.deepcopy(ConfigLoader.DEFAULT_CONFIG)
 
     @staticmethod
     def _merge_with_defaults(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -130,14 +123,15 @@ class ConfigLoader:
         return deep_merge(ConfigLoader.DEFAULT_CONFIG, config)
 
     @staticmethod
-    def save(config: Dict[str, Any], config_path="config/settings.json"):
+    def save(config: Dict[str, Any], config_path=None):
         """
         Save configuration to file.
 
         Args:
             config: Configuration dictionary
-            config_path: Path to settings.json
+            config_path: Path to settings.json (default: ~/.termivox/settings.json)
         """
+        config_path = config_path or paths.settings_file()
         try:
             os.makedirs(os.path.dirname(config_path), exist_ok=True)
             with open(config_path, 'w') as f:

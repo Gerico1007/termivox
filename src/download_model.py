@@ -1,7 +1,8 @@
 import os
 import zipfile
 import requests
-from pathlib import Path
+
+from termivox import paths
 
 # Model URLs
 MODELS = {
@@ -17,7 +18,7 @@ MODELS = {
 
 def get_models_dir():
     """Get the user's termivox models directory."""
-    models_dir = Path.home() / ".termivox" / "models"
+    models_dir = paths.models_dir()
     models_dir.mkdir(parents=True, exist_ok=True)
     return models_dir
 
@@ -26,10 +27,13 @@ def download_model(lang="en"):
 
     Args:
         lang: Language code (en or fr)
+
+    Returns:
+        True if the model is ready to use, False otherwise
     """
     if lang not in MODELS:
         print(f"Unsupported language: {lang}. Available: {', '.join(MODELS.keys())}")
-        return
+        return False
 
     model_info = MODELS[lang]
     models_dir = get_models_dir()
@@ -38,7 +42,7 @@ def download_model(lang="en"):
 
     if model_dir.exists():
         print(f"Model already exists at: {model_dir}")
-        return
+        return True
 
     print(f"Downloading {lang} Vosk model...")
     print(f"Saving to: {models_dir}")
@@ -58,10 +62,12 @@ def download_model(lang="en"):
 
         model_zip.unlink()  # Remove zip file
         print(f"✓ Model downloaded and extracted to: {model_dir}")
+        return True
     except Exception as e:
         print(f"✗ Error downloading model: {e}")
         if model_zip.exists():
             model_zip.unlink()
+        return False
 
 def main():
     """Download English model by default."""
@@ -71,7 +77,7 @@ def main():
                        help="Language model to download (default: en)")
     args = parser.parse_args()
 
-    download_model(args.lang)
+    return 0 if download_model(args.lang) else 1
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
